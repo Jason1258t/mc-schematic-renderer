@@ -17,10 +17,50 @@
   "publishConfig": {
     "access": "public"
   },
+  "main": "dist/index.js",
+  "module": "dist/index.mjs",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
   "files": [
     "dist",
     "README.md",
     "LICENSE",
     "NOTICE"
-  ]
+  ],
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "three": "^0.186.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^4.5.0",
+    "lucide-react": "^1.51.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "three": "^0.186.1",
+    "typescript": "~6.0.2",
+    "vite": "^8.3.0"
+  },
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.lib.json",
+    "build:lib": "vite build",
+    "build:types": "tsc -p tsconfig.lib.json",
+    "dev": "vite",
+    "lint": "eslint src --ext .ts,.tsx",
+    "format:check": "prettier --check src",
+    "format": "prettier --write src",
+    "prepublishOnly": "npm run build"
+  }
 }
