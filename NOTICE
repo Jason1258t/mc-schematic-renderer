@@ -1,0 +1,4 @@
+@jason1258t/mc-schematic-renderer is distributed under the MIT license (see LICENSE).
+External npm dependencies and peers are not vendored: Three.js and React (MIT),
+@jason1258t/mc-structure-tools and @jason1258t/mc-block-models (MIT).
+Minecraft/mod assets are not included and remain the property of their respective owners.
