@@ -70,3 +70,6 @@
 `private: true`. `npm ci && npm run check && npm pack --dry-run` проверяет только локальный
 headless-кандидат; `./ui` не заменяет 2D редактор сайта. Используйте `npm pack` именно проверенного
 коммита после снятия hold, а не npm publish из незакреплённого каталога или старый архив.
+
+See [PARITY.md](PARITY.md) for proof, remaining fixture inputs, and release/cutover gates.
+The owner publishes the validated tarball, not a mutable checkout. Do not use the historical commands above without the documented gate check.

@@ -1,13 +1,4 @@
-Third-party components included in this package:
-
-- three.js (https://github.com/mrdoob/three.js) — MIT license
-  Used for 3D rendering of schematics.
-
-- React (https://github.com/facebook/react) — MIT license
-  Used for the optional SchematicView3D UI component.
-
-- lucide-react (https://github.com/lucide-icons/lucide) — ISC license
-  Used for icons in the SchematicView3D UI component.
-
-The package itself (@jason1258t/mc-schematic-renderer, our code) is distributed under the MIT license (see LICENSE).
-Minecraft game assets, block models, and textures are NOT included in this package and remain the property of their respective owners.
+@jason1258t/mc-schematic-renderer is distributed under the MIT license (see LICENSE).
+External npm dependencies and peers are not vendored: Three.js and React (MIT),
+@jason1258t/mc-structure-tools and @jason1258t/mc-block-models (MIT).
+Minecraft/mod assets are not included and remain the property of their respective owners.

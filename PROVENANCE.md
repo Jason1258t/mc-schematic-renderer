@@ -9,14 +9,15 @@
 
 ## Сторонние зависимости
 
-Пакет не включает сторонний код в свой дистрибутив. Все зависимости — `peerDependencies`, устанавливаются потребителем отдельно.
+Пакет не включает сторонний код в свой дистрибутив. Three и React остаются peer-зависимостями; общие парсеры и типы устанавливаются отдельно как точные npm-зависимости.
 
 | Пакет            | Лицензия   | Назначение                         | Тип зависимости     |
 | ---------------- | ---------- | ---------------------------------- | ------------------- |
 | three            | MIT        | 3D-рендеринг геометрии схем        | peer (обязательная) |
 | react            | MIT        | React UI компонент SchematicView3D | peer (опциональная) |
-| react-dom        | MIT        | Рендеринг React в DOM              | peer (опциональная) |
-| lucide-react     | ISC        | Иконки для UI                      | peer (опциональная) |
+| react-dom        | MIT        | Рендеринг smoke в DOM              | devDependency |
+| @jason1258t/mc-structure-tools | MIT | Общие NBT/схемы, без копии парсера | dependency 0.1.0 |
+| @jason1258t/mc-block-models | MIT | Канонический тип таблицы моделей | dependency 0.1.0 |
 | typescript       | Apache-2.0 | Инструменты сборки и типов         | devDependency       |
 | vite             | MIT        | Инструмент сборки                  | devDependency       |
 | @types/three     | MIT        | Типы TypeScript для three          | devDependency       |
@@ -32,16 +33,12 @@
 - Файлы схем (.nbt, .schem, .litematic)
 - Любые игровые ассеты
 
-Потребитель пакета самостоятельно提供т `AssetSource` с моделями и текстурами через `urlSource` или собственную реализацию.
+Потребитель пакета самостоятельно передаёт `AssetSource` с моделями и текстурами через `urlSource` или собственную реализацию.
 
 ## Происхождения по файлам
 
 | Файл                           | Происхождение                                                                                         | Лицензия            |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------- | ------------------- |
-| src/nbt.ts                     | Перенесён из `node_modules/@tfc/core/src/nbt.ts` (tfc-plans)                                          | MIT (код tfc-plans) |
-| src/schematicFile.ts           | Перенесён из `node_modules/@tfc/core/src/schematicFile.ts`                                            | MIT (код tfc-plans) |
-| src/copycatPairs.ts            | Перенесён из `node_modules/@tfc/core/src/copycatPairs.ts`                                             | MIT (код tfc-plans) |
-| src/schematicBlockFixes.ts     | Перенесён из `node_modules/@tfc/core/src/schematicBlockFixes.ts`                                      | MIT (код tfc-plans) |
 | src/blockModelsFile.ts         | Определение типа, локальная адаптация `node_modules/@tfc/core/src/blockModelsFile.ts`                 | MIT (код tfc-plans) |
 | src/assetSource.ts             | Перенесён из `src/entities/schematic/assetSource.ts` (tfc-plans), убран глобальный defaultSource      | MIT (код tfc-plans) |
 | src/blockModels.ts             | Перенесён из `src/entities/schematic/blockModels.ts` (tfc-plans)                                      | MIT (код tfc-plans) |

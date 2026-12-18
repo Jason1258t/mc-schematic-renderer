@@ -7,6 +7,7 @@ import type { Schematic } from '../schematic';
 import { buildMesh } from '../schematicMesh';
 import { disposeMesh, meshObject, newRenderer } from '../schematicRender';
 
+const EMPTY_ITEMS: ItemIndex = { byId: new Map(), list: [] };
 const NO_REPLACE: Map<string, string> = new Map();
 
 export interface SchematicView3DProps {
@@ -14,7 +15,8 @@ export interface SchematicView3DProps {
   replace?: Map<string, string>;
   maxY?: number;
   textured?: boolean;
-  source?: AssetSource;
+  source: AssetSource;
+  items?: ItemIndex;
   className?: string;
   onFail?: (message: string) => void;
   onPick?: (pos: [number, number, number] | null) => void;
@@ -27,6 +29,7 @@ export default function SchematicView3D({
   maxY,
   textured = false,
   source,
+  items = EMPTY_ITEMS,
   className,
   onFail,
   onPick,
@@ -48,15 +51,17 @@ export default function SchematicView3D({
       return;
     }
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    Object.assign(renderer.domElement.style, { position: 'absolute', inset: '0', display: 'block' });
     wrap.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000);
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
+    controls.enableDamping = false;
     controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
     let mesh: THREE.Mesh | null = null;
     let cancelled = false;
     const render = () => renderer.render(scene, camera);
+    controls.addEventListener('change', render);
     const resize = () => {
       const w = wrap.clientWidth;
       const h = wrap.clientHeight;
@@ -67,15 +72,16 @@ export default function SchematicView3D({
     };
     const ro = new ResizeObserver(resize);
     ro.observe(wrap);
+    resize();
     const raycaster = new THREE.Raycaster();
-    const pointerDownRef = useRef<{ x: number; y: number } | null>(null);
+    let pointerDown: { x: number; y: number } | null = null;
     const onPointerDown = (e: PointerEvent) => {
-      pointerDownRef.current = { x: e.clientX, y: e.clientY };
+      pointerDown = { x: e.clientX, y: e.clientY };
     };
     const onPointerUp = (e: PointerEvent) => {
-      const p = pointerDownRef.current;
+      const p = pointerDown;
       if (!p || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 4) return;
-      pointerDownRef.current = null;
+      pointerDown = null;
       if (!mesh) return;
       const r = renderer.domElement.getBoundingClientRect();
       raycaster.setFromCamera(
@@ -98,11 +104,10 @@ export default function SchematicView3D({
         return;
       }
       try {
-        const data = await buildMesh(schematic, replace, {} as unknown as ItemIndex, { maxY }, source);
+        const data = await buildMesh(schematic, replace, items, { maxY }, source);
         if (cancelled) return;
         if (mesh) {
-          mesh.geometry.dispose();
-          (mesh.material as THREE.Material).dispose();
+          disposeMesh(mesh);
           scene.remove(mesh);
         }
         mesh = meshObject(data, textured);
@@ -134,11 +139,12 @@ export default function SchematicView3D({
       wrap.removeEventListener('pointerup', onPointerUp);
       ro.disconnect();
       if (mesh) disposeMesh(mesh);
+      controls.removeEventListener('change', render);
       controls.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, [schematic, replace, maxY, textured, source, onFail, onPick]);
+  }, [schematic, replace, maxY, textured, source, items, onFail, onPick]);
 
   return (
     <div
@@ -146,8 +152,8 @@ export default function SchematicView3D({
       ref={wrapRef}
       style={{ position: 'relative', width: '100%', height: '100%', minHeight: 400 }}
     >
-      {error && <div style={{ color: '#c00', padding: 8 }}>{error}</div>}
-      {stats && !error && <div style={{ fontSize: 12, color: '#666', marginBottom: 4 }}>{stats}</div>}
+      {error && <div style={{ position: 'relative', zIndex: 1, color: '#c00', padding: 8 }}>{error}</div>}
+      {stats && !error && <div style={{ position: 'relative', zIndex: 1, fontSize: 12, color: '#666', pointerEvents: 'none' }}>{stats}</div>}
     </div>
   );
 }
