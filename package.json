@@ -18,12 +18,16 @@
     "access": "public"
   },
   "main": "dist/index.js",
-  "module": "dist/index.mjs",
+  "module": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./ui": {
+      "types": "./dist/ui/index.d.ts",
+      "import": "./dist/ui.js"
     }
   },
   "files": [
@@ -45,8 +49,6 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
-    "@vitejs/plugin-react": "^4.5.0",
-    "lucide-react": "^1.51.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "three": "^0.186.1",
@@ -61,6 +63,11 @@
     "lint": "eslint src --ext .ts,.tsx",
     "format:check": "prettier --check src",
     "format": "prettier --write src",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "npm run build",
+    "check": "npm run build && node smoke-fixture.mjs"
+  },
+  "dependencies": {
+    "@jason1258t/mc-block-models": "0.1.0",
+    "@jason1258t/mc-structure-tools": "0.1.0"
   }
 }

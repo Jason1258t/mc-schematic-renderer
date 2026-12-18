@@ -4,7 +4,7 @@
  * Нет импортов из @tfc/core, @/shared/*, firebase, @/entities/file — всё необходимое определено локально.
  */
 
-import { readNbt, writeNbt, type ParsedNbt } from './nbt';
+import { readNbt, writeNbt, type ParsedNbt } from '@jason1258t/mc-structure-tools/nbt';
 import {
   applyEdits,
   countBlocks,
@@ -15,17 +15,17 @@ import {
   sizeOf,
   type Shape,
   type Vec,
-} from './schematicFile';
-import { canHoldMaterial, inheritedTarget, parsePair } from './copycatPairs';
+} from '@jason1258t/mc-structure-tools/schematicFile';
+import { canHoldMaterial, inheritedTarget, parsePair } from '@jason1258t/mc-structure-tools/copycatPairs';
 
-export { EMPTY_BLOCKS } from './schematicFile';
+export { EMPTY_BLOCKS } from '@jason1258t/mc-structure-tools/schematicFile';
 export {
   countBlocks,
   DEFAULT_SHAPE,
   REMOVE,
   type Shape,
   type Vec,
-} from './schematicFile';
+} from '@jason1258t/mc-structure-tools/schematicFile';
 
 // ---------------------------------------------------------------- минимальные типы предметов/блоков
 

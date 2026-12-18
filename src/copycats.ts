@@ -1,5 +1,5 @@
-import { T, type Compound } from './nbt';
-import { COPYCAT_BASE } from './schematicBlockFixes';
+import { T, type Compound } from '@jason1258t/mc-structure-tools/nbt';
+import { COPYCAT_BASE } from '@jason1258t/mc-structure-tools/schematicBlockFixes';
 
 /**
  * Копикаты (заполняемые блоки Create и Create: Copycats+): модель в jar пустая (minecraft:block/air), игра вырезает

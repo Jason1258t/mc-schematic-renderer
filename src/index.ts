@@ -1,16 +1,35 @@
 /** Публичный API пакета @jason1258t/mc-schematic-renderer. */
 
 /** Движок 3D и слоёв: геометрия схемы, превью, камера. */
-export { buildMesh } from './render/index';
-export type { Atlas, MeshData } from './render/index';
-export { disposeMesh, isoCamera, meshObject, newRenderer, renderPreview } from './render/index';
+export { buildMesh } from "./render/index";
+export type { Atlas, MeshData, MeshOptions } from "./render/index";
+export {
+  disposeMesh,
+  isoCamera,
+  meshObject,
+  newRenderer,
+  renderPreview,
+} from "./render/index";
 
 /** Источник ассетов: модели, текстуры, сведения о блоке, окраска. */
-export type { AssetSource, BlockInfo, TextureImage, UrlSourceOptions } from './assetSource';
-export { urlSource, cachedSource } from './assetSource';
+export type {
+  AssetSource,
+  BlockInfo,
+  TextureImage,
+  UrlSourceOptions,
+} from "./assetSource";
+export { urlSource, cachedSource } from "./assetSource";
 
 /** Схема (.nbt): загрузка, замена блоков, экспорт. */
-export type { Schematic, ItemIndex, ItemEntry, Rule, RuleResult, AgentResult, AgentFailure } from './schematic';
+export type {
+  Schematic,
+  ItemIndex,
+  ItemEntry,
+  Rule,
+  RuleResult,
+  AgentResult,
+  AgentFailure,
+} from "./schematic";
 export {
   loadSchematic,
   viewSchematic,
@@ -32,7 +51,7 @@ export {
   REMOVE,
   type Shape,
   type Vec,
-} from './schematic';
+} from "./schematic";
 
 /** Правка по клеткам (редактор слоёв): отмена/повтор, группы, frameObject. */
 export {
@@ -53,12 +72,14 @@ export {
   revertEdits,
   canUndo,
   canRedo,
-} from './schematicEdit';
+} from "./schematicEdit";
 
 /** Формат схемы: applyEdits, savedEdits, schematicFromLibrary, sizeOf. */
-export { applyEdits, savedEdits, schematicFromLibrary, sizeOf } from './schematicFile';
+export {
+  applyEdits,
+  savedEdits,
+  schematicFromLibrary,
+  sizeOf,
+} from "@jason1258t/mc-structure-tools/schematicFile";
 
-/** React UI (требует peer-зависимости react, react-dom, lucide-react). */
-export { SchematicView3D, LazySchematicView3D } from './ui/index';
-export type { SchematicView3DProps } from './ui/index';
-
+export type { BlockModelsFile } from "./blockModelsFile";

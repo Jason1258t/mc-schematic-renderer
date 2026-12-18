@@ -6,18 +6,36 @@ import {
   type Dir as ModelDir,
   type Quad,
   type RawElement,
-} from './blockModels';
-import { codeParts, hasCodeParts } from './createParts';
-import { hasPairRules, plainRules } from './copycatPairs';
-import { COPYCAT_BASE, copycatMaterials, copycatParts, isCopycat, type Material } from './copycats';
-import type { ItemIndex, Schematic } from './schematic';
-import type { AssetSource } from './assetSource';
-import { EMPTY_BLOCKS, REMOVE, exportSchematic } from './schematic';
-import { copycatMaterialTarget } from './schematicFile';
-import { blockNbtOf, buildGrid, namesByState, propsByState, stateOf } from './schematicEdit';
-import { drawnByCode, FULL, shapeOf, type Box } from './schematicShape';
-import { readNbt } from './nbt';
-import { sizeOf, DEFAULT_SHAPE } from './schematicFile';
+} from "./blockModels";
+import { codeParts, hasCodeParts } from "./createParts";
+import {
+  hasPairRules,
+  plainRules,
+} from "@jason1258t/mc-structure-tools/copycatPairs";
+import {
+  COPYCAT_BASE,
+  copycatMaterials,
+  copycatParts,
+  isCopycat,
+  type Material,
+} from "./copycats";
+import type { ItemIndex, Schematic } from "./schematic";
+import type { AssetSource } from "./assetSource";
+import { EMPTY_BLOCKS, REMOVE, exportSchematic } from "./schematic";
+import { copycatMaterialTarget } from "@jason1258t/mc-structure-tools/schematicFile";
+import {
+  blockNbtOf,
+  buildGrid,
+  namesByState,
+  propsByState,
+  stateOf,
+} from "./schematicEdit";
+import { drawnByCode, FULL, shapeOf, type Box } from "./schematicShape";
+import { readNbt } from "@jason1258t/mc-structure-tools/nbt";
+import {
+  sizeOf,
+  DEFAULT_SHAPE,
+} from "@jason1258t/mc-structure-tools/schematicFile";
 
 /**
  * Геометрия схемы для 3D: блок — грани его модели из jar (entities/schematic/blockModels.ts), а нет модели
@@ -27,15 +45,19 @@ import { sizeOf, DEFAULT_SHAPE } from './schematicFile';
  */
 
 /** Прозрачные целые блоки: не закрывают соседей (стекло, листва, жидкости) */
-const SEE_THROUGH = /glass|leaves|ice\b|_ice|slime|honey_block|spawner|water|lava|cobweb|scaffolding/;
+const SEE_THROUGH =
+  /glass|leaves|ice\b|_ice|slime|honey_block|spawner|water|lava|cobweb|scaffolding/;
 /** Текстуры в оттенках серого, которые игра красит по биому */
 const TINTED = /leaves|grass|vine|lily_pad|fern|sugar_cane/;
 
 // ---------------------------------------------------------------- отводы жидкостной трубы Create
 
-const PIPE = 'create:fluid_pipe';
-const PIPE_TEX = 'create/block/pipes';
-const PIPE_PARTS: Record<'connection' | 'rim_connector' | 'rim' | 'drain', RawElement[]> = {
+const PIPE = "create:fluid_pipe";
+const PIPE_TEX = "create/block/pipes";
+const PIPE_PARTS: Record<
+  "connection" | "rim_connector" | "rim" | "drain",
+  RawElement[]
+> = {
   connection: [
     {
       from: [4, 4, 0],
@@ -110,49 +132,76 @@ const TURN: Record<ModelDir, [number, number]> = {
   down: [90, 0],
 };
 const OPPOSITE: Record<ModelDir, ModelDir> = {
-  north: 'south',
-  south: 'north',
-  east: 'west',
-  west: 'east',
-  up: 'down',
-  down: 'up',
+  north: "south",
+  south: "north",
+  east: "west",
+  west: "east",
+  up: "down",
+  down: "up",
 };
-const AXIS: Record<ModelDir, string> = { north: 'z', south: 'z', east: 'x', west: 'x', up: 'y', down: 'y' };
+const AXIS: Record<ModelDir, string> = {
+  north: "z",
+  south: "z",
+  east: "x",
+  west: "x",
+  up: "y",
+  down: "y",
+};
 const pipeBaked = new Map<string, Quad[]>();
 const pipePart = (part: keyof typeof PIPE_PARTS, d: ModelDir) => {
   const key = `${part}/${d}`;
   let q = pipeBaked.get(key);
-  if (!q) pipeBaked.set(key, (q = bakeElements(PIPE_PARTS[part], PIPE_TEX, ...TURN[d])));
+  if (!q)
+    pipeBaked.set(
+      key,
+      (q = bakeElements(PIPE_PARTS[part], PIPE_TEX, ...TURN[d])),
+    );
   return q;
 };
 /** Прямая труба: соединены ровно две противоположные стороны — ось, иначе null */
 function straightAxis(p: Map<string, string>): string | null {
-  const on = (Object.keys(TURN) as ModelDir[]).filter((d) => p.get(d) === 'true');
+  const on = (Object.keys(TURN) as ModelDir[]).filter(
+    (d) => p.get(d) === "true",
+  );
   return on.length === 2 && OPPOSITE[on[0]] === on[1] ? AXIS[on[0]] : null;
 }
 /** Части отвода трубы к стороне d по соседу (id и свойства; null — пусто) */
-function pipeAttachment(d: ModelDir, self: Map<string, string>, nb: { id: string; p: Map<string, string> } | null) {
-  if (self.get(d) !== 'true') return [];
-  const back = nb?.p.get(OPPOSITE[d]) === 'true';
-  let kind: 'none' | 'connection' | 'detailed' | 'rim' | 'drain';
-  if (!nb) kind = 'rim';
-  else if (nb.id === 'create:mechanical_pump') kind = nb.p.get('facing') === OPPOSITE[d] ? 'none' : 'detailed';
-  else if (nb.id === 'create:encased_fluid_pipe') kind = 'rim';
-  else if (nb.id === PIPE) kind = back ? (straightAxis(self) === AXIS[d] ? 'connection' : 'detailed') : 'rim';
-  else if (nb.id === 'create:glass_fluid_pipe') kind = 'rim';
-  else if (/pipe|valve|pump/.test(nb.id)) kind = 'detailed';
-  else kind = 'drain';
-  if (kind === 'none') return [];
-  if (kind === 'connection') return pipePart('connection', d);
-  const extra = kind === 'rim' ? pipePart('rim', d) : kind === 'drain' ? pipePart('drain', d) : [];
-  return [...pipePart('rim_connector', d), ...extra];
+function pipeAttachment(
+  d: ModelDir,
+  self: Map<string, string>,
+  nb: { id: string; p: Map<string, string> } | null,
+) {
+  if (self.get(d) !== "true") return [];
+  const back = nb?.p.get(OPPOSITE[d]) === "true";
+  let kind: "none" | "connection" | "detailed" | "rim" | "drain";
+  if (!nb) kind = "rim";
+  else if (nb.id === "create:mechanical_pump")
+    kind = nb.p.get("facing") === OPPOSITE[d] ? "none" : "detailed";
+  else if (nb.id === "create:encased_fluid_pipe") kind = "rim";
+  else if (nb.id === PIPE)
+    kind = back
+      ? straightAxis(self) === AXIS[d]
+        ? "connection"
+        : "detailed"
+      : "rim";
+  else if (nb.id === "create:glass_fluid_pipe") kind = "rim";
+  else if (/pipe|valve|pump/.test(nb.id)) kind = "detailed";
+  else kind = "drain";
+  if (kind === "none") return [];
+  if (kind === "connection") return pipePart("connection", d);
+  const extra =
+    kind === "rim"
+      ? pipePart("rim", d)
+      : kind === "drain"
+        ? pipePart("drain", d)
+        : [];
+  return [...pipePart("rim_connector", d), ...extra];
 }
 /** Невидимые в игре блоки (свет прожектора IE, барьер) — в 3D не рисуются */
 const INVISIBLE = /(^|:)(fake_light|barrier|light|structure_void)$/;
 
 // ---------------------------------------------------------------- копикаты
 
-const copycatBaked = new Map<string, Quad[]>();
 /**
  * Грани копиката: коробки формы (copycats.ts), на каждой стороне — текстура материала части с той же стороны,
  * uv по положению грани (как вырезает игра). Материал заменён по заменам схемы.
@@ -164,59 +213,79 @@ function copycatQuads(
   replace: Map<string, string>,
   items: ItemIndex,
   source: AssetSource,
+  copycatBaked: Map<string, Quad[]>,
+  plugin: typeof copycatParts,
 ): Quad[] {
-  const parts = copycatParts(id, p);
+  const parts = plugin(id, p);
   const matOf = (part: string): Material => {
-    const m = mats.get(part) ?? mats.get('') ?? { id: COPYCAT_BASE, p: new Map() };
+    const m = mats.get(part) ??
+      mats.get("") ?? { id: COPYCAT_BASE, p: new Map() };
     const to = copycatMaterialTarget(m.id, replace);
     if (!to) return m;
-    return to === COPYCAT_BASE ? { id: COPYCAT_BASE, p: new Map() } : { id: to, p: m.p };
+    return to === COPYCAT_BASE
+      ? { id: COPYCAT_BASE, p: new Map() }
+      : { id: to, p: m.p };
   };
   const used = parts.map((x) => matOf(x.part));
-  const key = `${id}[${[...p].join()}]${used.map((m) => `${m.id}[${[...m.p].join()}]`).join('|')}`;
+  const key = `${id}[${[...p].join()}]${used.map((m) => `${m.id}[${[...m.p].join()}]`).join("|")}`;
   const hit = copycatBaked.get(key);
   if (hit) return hit;
-  const faceCache = new Map<string, Partial<Record<ModelDir, { tex: string; tint?: boolean }>>>();
+  const faceCache = new Map<
+    string,
+    Partial<Record<ModelDir, { tex: string; tint?: boolean }>>
+  >();
   const facesOf = (mat: Material) => {
     const k = `${mat.id}[${[...mat.p].join()}]`;
     let f = faceCache.get(k);
     if (f) return f;
     f = {};
-    const model = blockModel(mat.id, mat.p) ?? blockModel(COPYCAT_BASE, new Map());
+    const model =
+      blockModel(mat.id, mat.p, source) ??
+      blockModel(COPYCAT_BASE, new Map(), source);
     const fallback = texturesOf(mat.id, items, source);
     for (const d of Object.keys(NORMAL) as ModelDir[]) {
       const nv = NORMAL[d];
       let best: Quad | null = null;
       let area = 0;
       for (const q of model?.quads ?? []) {
-        if (!q.tex || q.n[0] * nv[0] + q.n[1] * nv[1] + q.n[2] * nv[2] < 0.9) continue;
+        if (!q.tex || q.n[0] * nv[0] + q.n[1] * nv[1] + q.n[2] * nv[2] < 0.9)
+          continue;
         const [a, b, c] = q.p;
         const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
         const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-        const s = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]);
+        const s = Math.hypot(
+          u[1] * v[2] - u[2] * v[1],
+          u[2] * v[0] - u[0] * v[2],
+          u[0] * v[1] - u[1] * v[0],
+        );
         if (s > area) [best, area] = [q, s];
       }
-      const t = d === 'up' || d === 'down' ? fallback.top : fallback.side;
-      f[d] = best ? { tex: best.tex!, tint: best.tint } : { tex: t ?? 'create/block/copycat_base' };
+      const t = d === "up" || d === "down" ? fallback.top : fallback.side;
+      f[d] = best
+        ? { tex: best.tex!, tint: best.tint }
+        : { tex: t ?? "create/block/copycat_base" };
     }
     faceCache.set(k, f);
     return f;
   };
-  const els: RawElement[] = parts.map(({ box: [x0, y0, z0, x1, y1, z1] }, i) => {
-    const tex = facesOf(used[i]);
-    const edge: Record<ModelDir, boolean> = {
-      down: y0 === 0,
-      up: y1 === 16,
-      north: z0 === 0,
-      south: z1 === 16,
-      west: x0 === 0,
-      east: x1 === 16,
-    };
-    const faces: RawElement['faces'] = {};
-    for (const d of Object.keys(edge) as ModelDir[]) faces[d] = { ...tex[d], cullface: edge[d] ? d : undefined };
-    return { from: [x0, y0, z0], to: [x1, y1, z1], faces };
-  });
-  const q = bakeElements(els, 'create/block/copycat_base');
+  const els: RawElement[] = parts.map(
+    ({ box: [x0, y0, z0, x1, y1, z1] }, i) => {
+      const tex = facesOf(used[i]);
+      const edge: Record<ModelDir, boolean> = {
+        down: y0 === 0,
+        up: y1 === 16,
+        north: z0 === 0,
+        south: z1 === 16,
+        west: x0 === 0,
+        east: x1 === 16,
+      };
+      const faces: RawElement["faces"] = {};
+      for (const d of Object.keys(edge) as ModelDir[])
+        faces[d] = { ...tex[d], cullface: edge[d] ? d : undefined };
+      return { from: [x0, y0, z0], to: [x1, y1, z1], faces };
+    },
+  );
+  const q = bakeElements(els, "create/block/copycat_base");
   copycatBaked.set(key, q);
   return q;
 }
@@ -244,11 +313,23 @@ function texturesOf(
   };
 }
 
-const images = new Map<string, Promise<HTMLImageElement | null>>();
+const sourceImages = new WeakMap<
+  AssetSource,
+  Map<string, Promise<HTMLImageElement | null>>
+>();
 function loadImage(path: string, source: AssetSource) {
+  let images = sourceImages.get(source);
+  if (!images) sourceImages.set(source, (images = new Map()));
   let p = images.get(path);
   if (!p) {
-    p = source.texture(path).then((img) => (img instanceof HTMLImageElement ? img : null));
+    p = source
+      .texture(path)
+      .then((img) =>
+        typeof HTMLImageElement !== "undefined" &&
+        img instanceof HTMLImageElement
+          ? img
+          : null,
+      );
     images.set(path, p);
   }
   return p;
@@ -265,7 +346,13 @@ function hashColor(id: string): [number, number, number] {
   const p = 2 * l - q;
   const f = (t: number) => {
     t = (t + 1) % 1;
-    return t < 1 / 6 ? p + (q - p) * 6 * t : t < 0.5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p;
+    return t < 1 / 6
+      ? p + (q - p) * 6 * t
+      : t < 0.5
+        ? q
+        : t < 2 / 3
+          ? p + (q - p) * (2 / 3 - t) * 6
+          : p;
   };
   return [f(hue + 1 / 3), f(hue), f(hue - 1 / 3)];
 }
@@ -280,16 +367,21 @@ export interface Atlas {
   color: Map<string, [number, number, number]>;
 }
 
-async function buildAtlas(paths: string[], source: AssetSource): Promise<Atlas> {
-  const loaded = (await Promise.all(paths.map(async (p) => [p, await loadImage(p, source)] as const))).filter(
-    (x): x is readonly [string, HTMLImageElement] => !!x[1],
-  );
+async function buildAtlas(
+  paths: string[],
+  source: AssetSource,
+): Promise<Atlas> {
+  const loaded = (
+    await Promise.all(
+      paths.map(async (p) => [p, await loadImage(p, source)] as const),
+    )
+  ).filter((x): x is readonly [string, HTMLImageElement] => !!x[1]);
   const cols = Math.max(1, Math.ceil(Math.sqrt(loaded.length)));
   const rows = Math.max(1, Math.ceil(loaded.length / cols));
-  const canvas = document.createElement('canvas');
+  const canvas = document.createElement("canvas");
   canvas.width = cols * TILE;
   canvas.height = rows * TILE;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.imageSmoothingEnabled = false;
   const uv = new Map<string, [number, number, number, number]>();
   const color = new Map<string, [number, number, number]>();
@@ -298,10 +390,25 @@ async function buildAtlas(paths: string[], source: AssetSource): Promise<Atlas> 
     const x = (i % cols) * TILE;
     const y = Math.floor(i / cols) * TILE;
     const w = img.naturalWidth;
-    ctx.drawImage(img, 0, 0, w, Math.min(w, img.naturalHeight), x, y, TILE, TILE);
+    ctx.drawImage(
+      img,
+      0,
+      0,
+      w,
+      Math.min(w, img.naturalHeight),
+      x,
+      y,
+      TILE,
+      TILE,
+    );
     const W = canvas.width;
     const H = canvas.height;
-    uv.set(path, [(x + e) / W, 1 - (y + TILE - e) / H, (x + TILE - e) / W, 1 - (y + e) / H]);
+    uv.set(path, [
+      (x + e) / W,
+      1 - (y + TILE - e) / H,
+      (x + TILE - e) / W,
+      1 - (y + e) / H,
+    ]);
     const d = ctx.getImageData(x, y, TILE, TILE).data;
     let r = 0;
     let g = 0;
@@ -337,66 +444,96 @@ export interface MeshData {
 }
 
 /** Освещение граней «как в игре»: верх светлый, низ тёмный, бока по-разному */
-const SHADE = { up: 1, down: 0.5, north: 0.8, south: 0.8, east: 0.65, west: 0.65 };
+const SHADE = {
+  up: 1,
+  down: 0.5,
+  north: 0.8,
+  south: 0.8,
+  east: 0.65,
+  west: 0.65,
+};
 
 /** Затенение грани модели по нормали (повёрнутые элементы — смесь по осям, как в scripts/mcp/render.mjs) */
 const shadeOf = ([x, y, z]: [number, number, number]) =>
-  x * x * SHADE.east + y * y * (y > 0 ? SHADE.up : SHADE.down) + z * z * SHADE.north;
+  x * x * SHADE.east +
+  y * y * (y > 0 ? SHADE.up : SHADE.down) +
+  z * z * SHADE.north;
 
 /** Окраска граней с tintindex (её задаёт код игры): листва и трава — зелёным, вода — синим */
 const tintOf = (id: string): [number, number, number] =>
-  /water/.test(id) ? [0.25, 0.42, 0.9] : /redstone/.test(id) ? [0.9, 0.2, 0.15] : [0.55, 0.8, 0.4];
+  /water/.test(id)
+    ? [0.25, 0.42, 0.9]
+    : /redstone/.test(id)
+      ? [0.9, 0.2, 0.15]
+      : [0.55, 0.8, 0.4];
+
+function assetTint(
+  source: AssetSource,
+  id: string,
+  props: Map<string, string>,
+  index: number,
+  fallback: number[],
+) {
+  const argb = source.tint?.(id, props, index);
+  return argb === undefined
+    ? fallback
+    : [
+        ((argb >>> 16) & 255) / 255,
+        ((argb >>> 8) & 255) / 255,
+        (argb & 255) / 255,
+      ];
+}
 
 /** Грани: направление, сосед, вершины (CCW снаружи) через функцию от бокса */
 type Dir = keyof typeof SHADE;
 const DIRS: { dir: Dir; n: [number, number, number] }[] = [
-  { dir: 'up', n: [0, 1, 0] },
-  { dir: 'down', n: [0, -1, 0] },
-  { dir: 'east', n: [1, 0, 0] },
-  { dir: 'west', n: [-1, 0, 0] },
-  { dir: 'south', n: [0, 0, 1] },
-  { dir: 'north', n: [0, 0, -1] },
+  { dir: "up", n: [0, 1, 0] },
+  { dir: "down", n: [0, -1, 0] },
+  { dir: "east", n: [1, 0, 0] },
+  { dir: "west", n: [-1, 0, 0] },
+  { dir: "south", n: [0, 0, 1] },
+  { dir: "north", n: [0, 0, -1] },
 ];
 
 function corners(dir: Dir, b: Box): [number, number, number][] {
   const [x0, y0, z0, x1, y1, z1] = b;
   switch (dir) {
-    case 'up':
+    case "up":
       return [
         [x0, y1, z1],
         [x1, y1, z1],
         [x1, y1, z0],
         [x0, y1, z0],
       ];
-    case 'down':
+    case "down":
       return [
         [x0, y0, z0],
         [x1, y0, z0],
         [x1, y0, z1],
         [x0, y0, z1],
       ];
-    case 'east':
+    case "east":
       return [
         [x1, y0, z1],
         [x1, y0, z0],
         [x1, y1, z0],
         [x1, y1, z1],
       ];
-    case 'west':
+    case "west":
       return [
         [x0, y0, z0],
         [x0, y0, z1],
         [x0, y1, z1],
         [x0, y1, z0],
       ];
-    case 'south':
+    case "south":
       return [
         [x0, y0, z1],
         [x1, y0, z1],
         [x1, y1, z1],
         [x0, y1, z1],
       ];
-    case 'north':
+    case "north":
       return [
         [x1, y0, z0],
         [x0, y0, z0],
@@ -407,34 +544,37 @@ function corners(dir: Dir, b: Box): [number, number, number][] {
 }
 
 /** Координаты текстуры для точки грани (доли плитки, v снизу) */
-function faceUv(dir: Dir, [x, y, z]: [number, number, number]): [number, number] {
+function faceUv(
+  dir: Dir,
+  [x, y, z]: [number, number, number],
+): [number, number] {
   switch (dir) {
-    case 'up':
+    case "up":
       return [x, 1 - z];
-    case 'down':
+    case "down":
       return [x, z];
-    case 'east':
+    case "east":
       return [1 - z, y];
-    case 'west':
+    case "west":
       return [z, y];
-    case 'south':
+    case "south":
       return [x, y];
-    case 'north':
+    case "north":
       return [1 - x, y];
   }
 }
 
 /** Лежит ли грань бокса на границе клетки (тогда её может закрыть сосед) */
 const onEdge = (dir: Dir, b: Box) =>
-  dir === 'up'
+  dir === "up"
     ? b[4] === 1
-    : dir === 'down'
+    : dir === "down"
       ? b[1] === 0
-      : dir === 'east'
+      : dir === "east"
         ? b[3] === 1
-        : dir === 'west'
+        : dir === "west"
           ? b[0] === 0
-          : dir === 'south'
+          : dir === "south"
             ? b[5] === 1
             : b[2] === 0;
 
@@ -445,16 +585,31 @@ const MAX_CELLS = 16_000_000;
  * Собрать геометрию схемы с общими заменами. maxY — показывать слои не выше этого (срез).
  * Блоки с id не из сборки рисуются цветом по id.
  */
+export interface MeshOptions {
+  maxY?: number;
+  plugins?: {
+    createParts?: typeof codeParts;
+    copycatParts?: typeof copycatParts;
+  };
+}
+
 export async function buildMesh(
   s: Schematic,
   rules: Map<string, string>,
   items: ItemIndex,
-  opts: { maxY?: number } = {},
+  opts: MeshOptions = {},
   source: AssetSource,
 ): Promise<MeshData> {
+  const copycatBaked = new Map<string, Quad[]>();
   const sh = s.shape;
   const shapeChanged =
-    !!sh && (sh.crop || sh.clearAir || sh.platform || sh.sides !== 0 || sh.bottom !== 0 || sh.top !== 1);
+    !!sh &&
+    (sh.crop ||
+      sh.clearAir ||
+      sh.platform ||
+      sh.sides !== 0 ||
+      sh.bottom !== 0 ||
+      sh.top !== 1);
   const pairs = hasPairRules(rules);
   let replace = pairs ? plainRules(rules) : rules;
   if (shapeChanged || pairs) {
@@ -474,7 +629,8 @@ export async function buildMesh(
   }
   const grid = buildGrid(s);
   const [sx, sy, sz] = grid.size;
-  if (sx * sy * sz > MAX_CELLS) throw new Error(`Схема ${sx}×${sy}×${sz} слишком большая для 3D`);
+  if (sx * sy * sz > MAX_CELLS)
+    throw new Error(`Схема ${sx}×${sy}×${sz} слишком большая для 3D`);
   const names = namesByState(s);
   const props = propsByState(s);
   const maxY = Math.min(sy - 1, opts.maxY ?? sy - 1);
@@ -501,7 +657,8 @@ export async function buildMesh(
   const namespaces = new Set<string>();
   for (const name of names) {
     const id = name && (replace.get(name) ?? name);
-    if (id && id !== REMOVE) namespaces.add(id.includes(':') ? id.split(':')[0] : 'minecraft');
+    if (id && id !== REMOVE)
+      namespaces.add(id.includes(":") ? id.split(":")[0] : "minecraft");
   }
   const materials = new Map<number, Map<string, Material>>();
   if (names.some((n) => n && isCopycat(replace.get(n) ?? n)))
@@ -514,27 +671,39 @@ export async function buildMesh(
         materials.set(bi, mats);
         for (const m of mats.values()) {
           const id = replace.get(m.id) ?? m.id;
-          if (id !== REMOVE) namespaces.add(id.split(':')[0]);
+          if (id !== REMOVE) namespaces.add(id.split(":")[0]);
         }
       }
   await loadBlockModels(namespaces, source);
   const metas: (Meta | null)[] = names.map((name, st) => {
     if (!name) return null;
     const id = replace.get(name) ?? name;
-    if (id === REMOVE || EMPTY_BLOCKS.has(id) || INVISIBLE.test(id)) return null;
+    if (id === REMOVE || EMPTY_BLOCKS.has(id) || INVISIBLE.test(id))
+      return null;
     const p = props[st] ?? new Map();
     const pipe = id === PIPE;
     const copycat = isCopycat(id);
-    let model = copycat ? { quads: [], full: false } : drawnByCode(id) && !pipe ? null : blockModel(id, p);
-    if (hasCodeParts(id)) {
-      const parts = codeParts(id, p).map((r) => partialQuads(r.model, r.turns));
+    let model = copycat
+      ? { quads: [], full: false }
+      : drawnByCode(id) && !pipe
+        ? null
+        : blockModel(id, p, source);
+    if (opts.plugins?.createParts || hasCodeParts(id)) {
+      const parts = (opts.plugins?.createParts ?? codeParts)(id, p).map((r) =>
+        partialQuads(r.model, r.turns, source),
+      );
       if (parts.length && parts.every((q) => q))
-        model = { quads: [...(model?.quads ?? []), ...parts.flatMap((q) => q!)], full: model?.full ?? false };
+        model = {
+          quads: [...(model?.quads ?? []), ...parts.flatMap((q) => q!)],
+          full: model?.full ?? false,
+        };
     }
     const boxes = model ? [] : shapeOf(id, p);
     const full = model ? model.full : boxes.length === 1 && boxes[0] === FULL;
     const see = SEE_THROUGH.test(id);
-    const tex = model ? { side: null, top: null } : texturesOf(id, items, source);
+    const tex = model
+      ? { side: null, top: null }
+      : texturesOf(id, items, source);
     return {
       id,
       boxes,
@@ -554,7 +723,9 @@ export async function buildMesh(
   /** Грани копикатов по клетке */
   const own = new Map<number, Quad[]>();
   const at = (x: number, y: number, z: number) =>
-    x < 0 || y < 0 || z < 0 || x >= sx || y > maxY || z >= sz ? -1 : cell[(y * sz + z) * sx + x];
+    x < 0 || y < 0 || z < 0 || x >= sx || y > maxY || z >= sz
+      ? -1
+      : cell[(y * sz + z) * sx + x];
   let blocks = 0;
   for (const [y, layer] of grid.layers) {
     if (y > maxY) continue;
@@ -565,7 +736,19 @@ export async function buildMesh(
       if (!m) continue;
       cell[y * sz * sx + i] = st;
       if (m.copycat)
-        own.set(y * sz * sx + i, copycatQuads(m.id, m.p, materials.get(layer[i]) ?? new Map(), replace, items, source));
+        own.set(
+          y * sz * sx + i,
+          copycatQuads(
+            m.id,
+            m.p,
+            materials.get(layer[i]) ?? new Map(),
+            replace,
+            items,
+            source,
+            copycatBaked,
+            opts.plugins?.copycatParts ?? copycatParts,
+          ),
+        );
       blocks++;
     }
   }
@@ -577,7 +760,8 @@ export async function buildMesh(
     for (const q of m?.quads ?? []) if (q.tex) paths.add(q.tex);
     if (m?.pipe) paths.add(PIPE_TEX);
   }
-  for (const qs of own.values()) for (const q of qs) if (q.tex) paths.add(q.tex);
+  for (const qs of own.values())
+    for (const q of qs) if (q.tex) paths.add(q.tex);
   const atlas = await buildAtlas([...paths], source);
 
   const pos: number[] = [];
@@ -602,14 +786,18 @@ export async function buildMesh(
         if (st < 0) continue;
         const m = metas[st]!;
         if (m.quads) {
-          let quads = m.copycat ? (own.get((y * sz + z) * sx + x) ?? []) : m.quads;
+          let quads = m.copycat
+            ? (own.get((y * sz + z) * sx + x) ?? [])
+            : m.quads;
           if (m.pipe) {
             quads = [...quads];
             for (const d of Object.keys(TURN) as ModelDir[]) {
               const n = NB[d];
               const nb = at(x + n[0], y + n[1], z + n[2]);
               const nm = nb >= 0 ? metas[nb] : null;
-              quads.push(...pipeAttachment(d, m.p, nm && { id: nm.id, p: nm.p }));
+              quads.push(
+                ...pipeAttachment(d, m.p, nm && { id: nm.id, p: nm.p }),
+              );
             }
           }
           for (const q of quads) {
@@ -617,20 +805,30 @@ export async function buildMesh(
               const n = NB[q.cull];
               const nb = at(x + n[0], y + n[1], z + n[2]);
               const nm = nb >= 0 ? metas[nb] : null;
-              if (nm && (nm.opaque || (m.clear && nm.clear && nm.id === m.id))) continue;
+              if (nm && (nm.opaque || (m.clear && nm.clear && nm.id === m.id)))
+                continue;
             }
             const base = (q.tex && atlas.color.get(q.tex)) || hashColor(m.id);
             const r = (q.tex && atlas.uv.get(q.tex)) || white;
             const shade = q.shade ? shadeOf(q.n) : 1;
-            const tint = q.tint ? tintOf(m.id) : [1, 1, 1];
+            const tint = q.tint
+              ? assetTint(source, m.id, m.p, q.tintIndex ?? 0, tintOf(m.id))
+              : [1, 1, 1];
             const v0 = pos.length / 3;
             for (let k = 0; k < 4; k++) {
               const c = q.p[k];
               pos.push(x + c[0], y + c[1], z + c[2]);
               const [u, v] = q.uv[k];
-              uvs.push(r[0] + (r[2] - r[0]) * clamp01(u / 16), r[3] - (r[3] - r[1]) * clamp01(v / 16));
+              uvs.push(
+                r[0] + (r[2] - r[0]) * clamp01(u / 16),
+                r[3] - (r[3] - r[1]) * clamp01(v / 16),
+              );
               light.push(shade * tint[0], shade * tint[1], shade * tint[2]);
-              flat.push(shade * tint[0] * base[0], shade * tint[1] * base[1], shade * tint[2] * base[2]);
+              flat.push(
+                shade * tint[0] * base[0],
+                shade * tint[1] * base[1],
+                shade * tint[2] * base[2],
+              );
             }
             if (q.both) idx.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 1);
             else idx.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3);
@@ -640,21 +838,31 @@ export async function buildMesh(
         for (const { dir, n } of DIRS) {
           const nb = at(x + n[0], y + n[1], z + n[2]);
           const nm = nb >= 0 ? metas[nb] : null;
-          const hiddenByNeighbor = nm && (nm.opaque || (m.clear && nm.clear && nm.id === m.id));
-          const tex = dir === 'up' || dir === 'down' ? m.top : m.side;
+          const hiddenByNeighbor =
+            nm && (nm.opaque || (m.clear && nm.clear && nm.id === m.id));
+          const tex = dir === "up" || dir === "down" ? m.top : m.side;
           const base = (tex && atlas.color.get(tex)) || hashColor(m.id);
           const uvRect = (tex && atlas.uv.get(tex)) || white;
           const shade = SHADE[dir];
-          const tint = m.tint ? [0.55, 0.8, 0.4] : [1, 1, 1];
+          const tint = m.tint
+            ? assetTint(source, m.id, m.p, 0, [0.55, 0.8, 0.4])
+            : [1, 1, 1];
           for (const b of m.boxes) {
             if (hiddenByNeighbor && onEdge(dir, b)) continue;
             const v0 = pos.length / 3;
             for (const c of corners(dir, b)) {
               pos.push(x + c[0], y + c[1], z + c[2]);
               const [fu, fv] = faceUv(dir, c);
-              uvs.push(uvRect[0] + (uvRect[2] - uvRect[0]) * fu, uvRect[1] + (uvRect[3] - uvRect[1]) * fv);
+              uvs.push(
+                uvRect[0] + (uvRect[2] - uvRect[0]) * fu,
+                uvRect[1] + (uvRect[3] - uvRect[1]) * fv,
+              );
               light.push(shade * tint[0], shade * tint[1], shade * tint[2]);
-              flat.push(shade * tint[0] * base[0], shade * tint[1] * base[1], shade * tint[2] * base[2]);
+              flat.push(
+                shade * tint[0] * base[0],
+                shade * tint[1] * base[1],
+                shade * tint[2] * base[2],
+              );
             }
             idx.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3);
           }

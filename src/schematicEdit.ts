@@ -3,8 +3,8 @@
  * или убирается из списка. Массив blocks каждый раз новый, старый остаётся в истории — отмена дешёвая.
  */
 
-import { T, type Compound, type Tag } from './nbt';
-import { cellKeyOf, pairData, filledMaterials, parsePair } from './copycatPairs';
+import { T, type Compound, type Tag } from '@jason1258t/mc-structure-tools/nbt';
+import { cellKeyOf, pairData, filledMaterials, parsePair } from '@jason1258t/mc-structure-tools/copycatPairs';
 import {
   countBlocks,
   EMPTY_BLOCKS,
@@ -17,7 +17,7 @@ import {
   paletteLists,
   posOf,
   type Vec,
-} from './schematicFile';
+} from '@jason1258t/mc-structure-tools/schematicFile';
 
 /** Слои схемы: y → индексы в списке blocks по клеткам x + z·sx (-1 — пусто) */
 export interface Grid {
